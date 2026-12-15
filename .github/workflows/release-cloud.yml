@@ -1,0 +1,31 @@
+name: Publish cloud voice assistant
+on:
+  push:
+    branches: [yandex-speechkit]
+    paths: [.github/workflows/release-cloud.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify the AppImage and prepare ZIP
+        working-directory: download
+        run: |
+          sha256sum -c VoiceAssistant-Cloud-Ubuntu-x86_64.AppImage.sha256
+          zip -0 VoiceAssistant-Cloud-Ubuntu-x86_64.zip \
+            VoiceAssistant-Cloud-Ubuntu-x86_64.AppImage \
+            VoiceAssistant-Cloud-Ubuntu-x86_64.AppImage.sha256
+          unzip -t VoiceAssistant-Cloud-Ubuntu-x86_64.zip
+      - name: Publish cloud edition
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create v2.0.0 \
+            download/VoiceAssistant-Cloud-Ubuntu-x86_64.zip \
+            download/VoiceAssistant-Cloud-Ubuntu-x86_64.AppImage \
+            --target "$GITHUB_SHA" --title 'Голосовой ассистент · SpeechKit' \
+            --notes-file release-notes.md
