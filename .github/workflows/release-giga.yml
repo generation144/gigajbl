@@ -2,7 +2,7 @@ name: Publish Giga
 on:
   push:
     branches: [giga-wake]
-    paths: [.github/workflows/release-giga.yml]
+    paths: [.github/workflows/release-giga.yml, overlay/**, package-overlay.sh]
 permissions:
   contents: write
 jobs:
