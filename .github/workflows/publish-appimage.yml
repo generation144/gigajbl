@@ -14,11 +14,14 @@ jobs:
           persist-credentials: false
       - name: Assemble and verify the AppImage
         run: ./download/assemble.sh
-      - name: Upload assets and publish v1.0.0
+      - name: Package the verified AppImage
+        working-directory: download
+        run: |
+          zip -0 VoiceAssistant-Ubuntu-x86_64.zip \
+            VoiceAssistant-Ubuntu-x86_64.AppImage \
+            VoiceAssistant-Ubuntu-x86_64.AppImage.sha256
+          unzip -t VoiceAssistant-Ubuntu-x86_64.zip
+      - name: Upload the ZIP to v1.0.0
         env:
           GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release upload v1.0.0 \
-            download/VoiceAssistant-Ubuntu-x86_64.AppImage \
-            download/VoiceAssistant-Ubuntu-x86_64.AppImage.sha256
-          gh release edit v1.0.0 --draft=false
+        run: gh release upload v1.0.0 download/VoiceAssistant-Ubuntu-x86_64.zip
