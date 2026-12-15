@@ -24,7 +24,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create v2.0.0 \
+          gh release create v2.0.1 \
             download/VoiceAssistant-Cloud-Ubuntu-x86_64.zip \
             download/VoiceAssistant-Cloud-Ubuntu-x86_64.AppImage \
             --target "$GITHUB_SHA" --title 'Голосовой ассистент · SpeechKit' \

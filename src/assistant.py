@@ -55,13 +55,21 @@ class CloudClient:
             with self.http.open(Request(url, data=body, headers=headers), timeout=30) as reply:
                 return reply.read()
         except HTTPError as exc:
+            with exc:
+                detail = exc.read(8192).decode(errors='replace').lower()
             hints = {
                 400: 'Проверьте параметры и ID каталога, если он требуется.',
-                401: 'Проверьте API-ключ.',
+                401: 'Проверьте API-ключ сервисного аккаунта.',
                 403: 'Проверьте роли сервисного аккаунта и права ключа.',
+                404: 'Проверьте ID каталога и доступность модели.',
                 429: 'Достигнут лимит запросов.',
             }
-            raise RuntimeError(f'{service}: HTTP {exc.code}. {hints.get(exc.code, "")}') from None
+            hint = hints.get(exc.code, 'Повторите запрос позже.')
+            if exc.code == 402 or any(word in detail for word in ('billing', 'payment', 'balance')):
+                hint = 'Проверьте, привязан ли активный платёжный аккаунт к этому облаку.'
+            elif exc.code == 403 and 'scope' in detail:
+                hint = 'Проверьте, разрешён ли этому API-ключу доступ к выбранному сервису.'
+            raise RuntimeError(f'{service}: HTTP {exc.code}. {hint}') from None
         except (URLError, TimeoutError, OSError):
             raise RuntimeError(f'{service}: не удалось подключиться. Проверьте сеть и системное время.') from None
 
@@ -417,17 +425,21 @@ class App:
         if self.status.get() == 'Настройки сохранены в системной связке ключей.':
             self.status.set('Ключи удалены из настроек этой версии.')
 
+    def show_error(self, message):
+        self.status.set(message)
+        self.append(f'Ошибка\n{message}')
+
     def validate_settings(self, settings, *, voice):
         if (voice or settings.provider == 'YandexGPT' or settings.yandex_key) and not re.fullmatch(
             r'[A-Za-z0-9._+/=-]+', settings.yandex_key
         ):
-            self.status.set('Введите API-ключ сервисного аккаунта Яндекс Облака.')
+            self.show_error('Введите API-ключ сервисного аккаунта Яндекс Облака.')
             return False
         if settings.provider == 'YandexGPT' and not re.fullmatch(r'[a-z0-9]+', settings.folder):
-            self.status.set('Введите ID каталога Яндекс Облака.')
+            self.show_error('Введите ID каталога Яндекс Облака.')
             return False
         if settings.provider == 'GigaChat' and not re.fullmatch(r'[A-Za-z0-9+/=_-]+', settings.giga_key):
-            self.status.set('Введите ключ авторизации GigaChat.')
+            self.show_error('Введите ключ авторизации GigaChat.')
             return False
         return True
 
@@ -454,9 +466,9 @@ class App:
             target()
             self.post('status', 'Готово.')
         except RuntimeError as exc:
-            self.post('status', str(exc))
+            self.post('error', str(exc))
         except Exception:
-            self.post('status', 'Ошибка обработки запроса.')
+            self.post('error', 'Ошибка обработки запроса.')
         finally:
             self.post('done')
 
@@ -470,7 +482,7 @@ class App:
             return
         text = self.prompt.get().strip() if not voice else ''
         if not voice and not text:
-            self.status.set('Введите вопрос или запишите его с микрофона.')
+            self.show_error('Введите вопрос или запишите его с микрофона.')
             return
         settings = self.settings()
         if not self.validate_settings(settings, voice=voice):
@@ -514,7 +526,7 @@ class App:
     def test_sound(self):
         key = self.yandex_key.get().strip()
         if not re.fullmatch(r'[A-Za-z0-9._+/=-]+', key):
-            self.status.set('Для звуковой проверки введите API-ключ Яндекс Облака.')
+            self.show_error('Для звуковой проверки введите API-ключ Яндекс Облака.')
             return
         speaker = self.device_names[1].get(self.outputs.get())
         self.begin('SpeechKit готовит проверку динамика…',
@@ -525,6 +537,8 @@ class App:
             kind, value = self.events.get_nowait()
             if kind == 'line':
                 self.append(value)
+            elif kind == 'error':
+                self.show_error(value)
             elif kind == 'status':
                 self.status.set(value)
             elif kind == 'recording':
