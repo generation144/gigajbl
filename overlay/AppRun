@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+appdir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+export LD_LIBRARY_PATH="$appdir/usr/lib:$appdir/usr/native"
+export FONTCONFIG_FILE="$appdir/fonts/fonts.conf"
+export TCL_LIBRARY="$appdir/usr/lib/tcl8.6"
+export TK_LIBRARY="$appdir/usr/lib/tk8.6"
+exec "$appdir/usr/bin/python3.11" -I -B "$appdir/assistant.py" "$@"

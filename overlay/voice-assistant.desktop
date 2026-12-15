@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Гига
+Exec=AppRun
+Icon=voice-assistant
+Categories=Utility;AudioVideo;
+Terminal=false
