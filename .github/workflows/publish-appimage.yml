@@ -1,0 +1,24 @@
+name: Publish AppImage
+on:
+  push:
+    branches: [appimage-download]
+    paths: [.github/workflows/publish-appimage.yml]
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Assemble and verify the AppImage
+        run: ./download/assemble.sh
+      - name: Upload assets and publish v1.0.0
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload v1.0.0 \
+            download/VoiceAssistant-Ubuntu-x86_64.AppImage \
+            download/VoiceAssistant-Ubuntu-x86_64.AppImage.sha256
+          gh release edit v1.0.0 --draft=false
